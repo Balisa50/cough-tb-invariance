@@ -2,7 +2,7 @@
 
 Cough-audio classifiers for respiratory disease report strong accuracy and then
 fail at a new clinic. In August 2026, Zhang et al. ([arXiv 2608.25846][zhang])
-ran the first systematic cross-dataset evaluation and found why: audio
+ran a cross-dataset evaluation and reported that audio
 representations organise by **recording device and dataset rather than by
 disease status**, predicted probability tracks **country-level prevalence**,
 and acquisition variability matters more than population shift. Cross-dataset
@@ -52,8 +52,8 @@ Two rules, enforced in `src/evaluation.py` so they cannot be skipped:
 1. **No participant spans a split.** One person contributes many clips.
    Splitting clips at random puts the same larynx on both sides and measures
    memorisation.
-2. **The test site is unseen.** Leave-one-site-out is the only split that makes
-   reading the site useless.
+2. **The test site is unseen.** Leave-one-site-out means the model cannot
+   score well simply by recognising the site.
 
 Reported metric is **specificity at 90% sensitivity**, the WHO triage operating
 point, not AUC. Reported alongside is the AUC obtainable from site prevalence
@@ -61,7 +61,7 @@ alone, so a model that has learned geography is visible as one. The headline is
 the **worst** site, because a screening tool is limited by where it performs
 worst.
 
-## Does the evaluation actually work?
+## Checking the evaluation itself
 
 Validated on a cohort built with **no disease signal at all**, where the label
 is reachable only through site prevalence:
@@ -72,7 +72,7 @@ is reachable only through site prevalence:
 | predicting each site's base rate, ignoring audio | **0.637** |
 | leave-one-site-out | **0.499** |
 
-A model that cannot have learned anything scores 0.634 and looks like it works.
+A model with no real signal to learn still scores 0.634 on a random split, which is why the leave-one-site-out evaluation is used.
 That is the published result reproduced where the ground truth is known.
 
 ## Running it
@@ -160,19 +160,17 @@ Every fold holds out one country entirely.
 | mean site leak | +0.018 | -0.000 | **0.012** |
 | **predicting country base rate, ignoring audio** | **0.741** | **0.741** | |
 
-Two findings, and they point in opposite directions. Keeping them apart is the
-reason the probe exists.
+There are two findings, and they point in different directions.
 
-**The invariance works.** Site leak falls from +0.018 to zero, in 8 of 9 folds,
-p = 0.012. A probe trained on frozen features to recover the recording country
-cannot beat its majority-class baseline. This is not inferred from accuracy; it
-is measured by an adversary built to break the claim.
+**The site information appears to be removed.** Site leak falls from +0.018 to
+zero in 8 of 9 folds (p = 0.012). A probe trained on frozen features to recover
+the recording country does no better than its majority-class baseline.
 
-**There is no cough signal here to protect.** Mean AUC across unseen countries
-is 0.489 with the intervention and 0.464 without, both indistinguishable from
-chance, and the change is not significant. Meanwhile predicting each country's
-base rate while ignoring the audio entirely scores **0.741**. Geography is worth
-more than the cough by a wide margin.
+**No disease signal was found in this data.** Mean AUC across unseen countries
+is 0.489 with the intervention and 0.464 without, both close to chance, and the
+change is not significant. Predicting each country's base rate while ignoring
+the audio scores **0.741**, so on this corpus the country says more than the
+cough does.
 
 Specificity at 90% sensitivity rises from 0.096 to 0.173, which is a large
 relative move and still nowhere near the 0.70 a WHO triage tool requires. AUC
@@ -181,8 +179,8 @@ while its specificity halves (0.043 to 0.021). That divergence is why the
 headline metric here is specificity at a fixed sensitivity rather than AUC.
 
 Turkey is the clearest single case. It is the strongest baseline fold (0.549)
-and the leakiest (+0.043). Remove the site information and it falls to 0.509.
-The performance was the shortcut.
+and the leakiest (+0.043). With the site information removed it falls to 0.509,
+which suggests much of its baseline performance came from the site.
 
 ### What this does and does not establish
 
@@ -202,16 +200,15 @@ Three limitations are structural rather than incidental:
   actually were, which is how that uncertainty is reported here.
 - **Location is present on 58% of rows**, so the usable set is 2,739 of 20,072.
 
-What it does establish is that the method removes site information on real
-audio, and that the evaluation is strict enough to show when a corpus has
-nothing underneath. On a within-site split these numbers would have looked
-respectable. Held out to an unseen country, they collapse below the null.
+What it does suggest is that the method removes site information on real
+audio, and that this evaluation can show when a corpus has little signal
+underneath. On a within-site split these numbers would have looked reasonable;
+on unseen countries they fall below the base-rate model.
 
 ## Status
 
-Method, evaluation and one real-corpus result are complete. The README promised
-that a null result would be reported as clearly as a positive one, and the
-COUGHVID result above is that null.
+Method, evaluation and one real-corpus result are complete. The COUGHVID result
+above is a null result, and it is reported as such.
 
 What is missing is a corpus with microbiological ground truth rather than
 self-report. CODA TB ([syn31472953](https://www.synapse.org/Synapse:syn31472953))
