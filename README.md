@@ -9,8 +9,10 @@ and acquisition variability matters more than population shift. Cross-dataset
 AUC falls below 0.6. A model trained in Zambia scored 0.755 at home and 0.581
 on CODA.
 
-They diagnosed it. They did not fix it. This repository is the fix, and the
-evaluation strict enough to tell whether it worked.
+That work identified the problem. This repository tests one way of correcting
+it, with an evaluation designed to show whether the correction works. In short:
+the correction removed the recording site from the representations, but disease
+accuracy did not improve (see the results below).
 
 [zhang]: https://arxiv.org/abs/2608.25846
 
@@ -29,7 +31,7 @@ Two mechanisms, deliberately separable so each can be credited or blamed alone:
   is negated on the way back, so the encoder is trained to make the site
   unpredictable from its own features.
 
-## The part that makes it falsifiable
+## How the claim can fail
 
 Disease accuracy cannot tell you whether the site was removed. So a fresh
 **probe** is trained on frozen features and asked to recover the site.
@@ -197,7 +199,7 @@ Three limitations are structural rather than incidental:
   guarantee weakens from "no participant spans a split" to "no recording does".
 - **Country is a proxy for device, not a measurement of it.** Two countries can
   share a handset market. The site probe reports how separable the groups
-  actually were, which is the honest way to carry that uncertainty.
+  actually were, which is how that uncertainty is reported here.
 - **Location is present on 58% of rows**, so the usable set is 2,739 of 20,072.
 
 What it does establish is that the method removes site information on real
