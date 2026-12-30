@@ -1,5 +1,9 @@
 # Is cough screening learning the disease, or the phone?
 
+> **Being revised, December 2026.** The first version said the recording site had
+> been removed. The check behind that was too weak to support it. Please do not
+> cite the September paper.
+
 Cough-audio classifiers for respiratory disease report strong accuracy and then
 fail at a new clinic. In August 2026, Zhang et al. ([arXiv 2608.25846][zhang])
 ran a cross-dataset evaluation and reported that audio
@@ -10,9 +14,7 @@ AUC falls below 0.6. A model trained in Zambia scored 0.755 at home and 0.581
 on CODA.
 
 That work identified the problem. This repository tests one way of correcting
-it, with an evaluation designed to show whether the correction works. In short:
-the correction removed the recording site from the representations, but disease
-accuracy did not improve (see the results below).
+it, with an evaluation designed to show whether the correction works.
 
 [zhang]: https://arxiv.org/abs/2608.25846
 
@@ -36,7 +38,8 @@ Two mechanisms, deliberately separable so each can be credited or blamed alone:
 Disease accuracy cannot tell you whether the site was removed. So a fresh
 **probe** is trained on frozen features and asked to recover the site.
 
-- probe at chance → the information is gone
+- probe at chance → this probe could not find the site, which is not proof that
+  it is gone
 - probe still succeeds → the encoder hid the site from its own adversary
   without discarding it, and the invariance claim fails whatever the headline
   number says
@@ -109,7 +112,7 @@ nothing else.
   which requires an identity attestation on institutional letterhead.
 - **COUGHVID** ([Zenodo 4048312](https://zenodo.org/records/4048312), CC-BY-4.0)
   is downloaded by `scripts/fetch_coughvid.py` and needs no permission. It is
-  the corpus the result above is measured on: 20,072 crowdsourced submissions,
+  the corpus used here: 20,072 crowdsourced submissions,
   of which 2,739 carry a label, an actual cough and a location. COVID rather
   than TB, and self-reported, but recorded on thousands of different handsets,
   which makes the device shift real rather than a proxy for it.
@@ -129,95 +132,10 @@ src/train.py        training, the probe audit, baseline vs intervention
 run_experiment.py   one command
 ```
 
-## Paper
-
-The result below is written up in full at
-[`paper/`](paper/Balisa-2026-site-invariant-cough-screening.pdf): method,
-evaluation protocol, all eighteen folds, and the limitations that a corpus of
-self-reported labels imposes on any conclusion drawn from it.
-
-## Result: COUGHVID
-
-2,739 recordings, 9 countries, COVID-19 against healthy, leave-one-country-out.
-Every fold holds out one country entirely.
-
-| held out | clips | prev. | base AUC | base sp@90 | base leak | interv. AUC | interv. sp@90 | interv. leak |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| AR | 96 | 0.19 | 0.368 | 0.141 | +0.029 | 0.431 | 0.051 | -0.000 |
-| BR | 110 | 0.05 | 0.392 | 0.124 | +0.011 | 0.396 | 0.210 | +0.001 |
-| CH | 201 | 0.09 | 0.428 | 0.033 | +0.026 | 0.368 | 0.093 | +0.001 |
-| ES | 605 | 0.08 | 0.519 | 0.193 | +0.012 | 0.469 | 0.116 | -0.000 |
-| FR | 115 | 0.10 | 0.523 | 0.077 | +0.026 | 0.637 | 0.510 | -0.007 |
-| IR | 63 | 0.25 | 0.523 | 0.043 | +0.010 | 0.592 | 0.021 | -0.000 |
-| TR | 830 | 0.04 | 0.549 | 0.121 | +0.043 | 0.509 | 0.113 | +0.000 |
-| US | 231 | 0.03 | 0.449 | 0.120 | +0.004 | 0.427 | 0.231 | +0.006 |
-| UZ | 488 | 0.29 | 0.420 | 0.017 | -0.000 | 0.571 | 0.207 | -0.000 |
-
-|  | baseline | intervention | Wilcoxon p |
-| --- | --- | --- | --- |
-| mean AUC | 0.464 | 0.489 | 0.359 |
-| mean specificity @ 90% sens | 0.096 | 0.173 | 0.301 |
-| mean site leak | +0.018 | -0.000 | **0.012** |
-| **predicting country base rate, ignoring audio** | **0.741** | **0.741** | |
-
-There are two findings, and they point in different directions.
-
-**The site information appears to be removed.** Site leak falls from +0.018 to
-zero in 8 of 9 folds (p = 0.012). A probe trained on frozen features to recover
-the recording country does no better than its majority-class baseline.
-
-**No disease signal was found in this data.** Mean AUC across unseen countries
-is 0.489 with the intervention and 0.464 without, both close to chance, and the
-change is not significant. Predicting each country's base rate while ignoring
-the audio scores **0.741**, so on this corpus the country says more than the
-cough does.
-
-Specificity at 90% sensitivity rises from 0.096 to 0.173, which is a large
-relative move and still nowhere near the 0.70 a WHO triage tool requires. AUC
-and the operating point also disagree per fold: Iran gains AUC (0.523 to 0.592)
-while its specificity halves (0.043 to 0.021). That divergence is why the
-headline metric here is specificity at a fixed sensitivity rather than AUC.
-
-Turkey is the clearest single case. It is the strongest baseline fold (0.549)
-and the leakiest (+0.043). With the site information removed it falls to 0.509,
-which suggests much of its baseline performance came from the site.
-
-### What this does and does not establish
-
-It does not test TB, and COUGHVID cannot. Labels are self-reported COVID status,
-only 4% of clips carry an expert diagnosis, and 372 positives across nine
-countries is thin. A negative result on this corpus is a statement about this
-corpus and about crowdsourced cough audio, not about cough screening for
-tuberculosis.
-
-Three limitations are structural rather than incidental:
-
-- **No participant identifiers.** Each uuid is one anonymous submission, so
-  grouping is per recording. A repeat submitter is undetectable, and the
-  guarantee weakens from "no participant spans a split" to "no recording does".
-- **Country is a proxy for device, not a measurement of it.** Two countries can
-  share a handset market. The site probe reports how separable the groups
-  actually were, which is how that uncertainty is reported here.
-- **Location is present on 58% of rows**, so the usable set is 2,739 of 20,072.
-
-What it does suggest is that the method removes site information on real
-audio, and that this evaluation can show when a corpus has little signal
-underneath. On a within-site split these numbers would have looked reasonable;
-on unseen countries they fall below the base-rate model.
-
 ## Status
 
-Method, evaluation and one real-corpus result are complete. The COUGHVID result
-above is a null result, and it is reported as such.
-
-What is missing is a corpus with microbiological ground truth rather than
-self-report. CODA TB ([syn31472953](https://www.synapse.org/Synapse:syn31472953))
-remains the target: 2,143 participants, seven countries, four African, with
-culture-confirmed labels. Access requires Synapse profile validation, which
-requires an identity attestation on institutional letterhead. That request is
-in progress.
-
-Reproduce with:
+The COUGHVID result and the paper are being revised. The code and the raw fold
+outputs from September are still here.
 
 ```bash
 python scripts/fetch_coughvid.py                     # 951 MB, checksum verified
